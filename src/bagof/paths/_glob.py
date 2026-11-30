@@ -328,13 +328,15 @@ def tree_from(
     """A `Tree` from `(parent key, child key, child path)` triples.
 
     On an object store a file and a directory can share a name: they are
-    one child, a directory, as a directory listing has it.
+    one child, a directory, as a directory listing has it. A directory the
+    listing leaves out but lists something in is a child of its parent.
     """
     children: tx.Dict[str, tx.Dict[str, tx.Any]] = {}
     for parent, name, child in entries:
         siblings = children.setdefault(parent, {})
         if name not in siblings or not _listed_dir(siblings[name]):
             siblings[name] = child
+    _add_implied_dirs(base, key, children)
     for siblings in children.values():
         for name, child in list(siblings.items()):
             if name in children and not _listed_dir(child):
@@ -345,6 +347,44 @@ def tree_from(
         base, key,
         {parent: list(found.values()) for parent, found in children.items()},
     )
+
+
+def _add_implied_dirs(
+    base: str,
+    key: tx.Callable[[tx.Any], str],
+    children: tx.Dict[str, tx.Dict[str, tx.Any]],
+) -> None:
+    """Add each directory below `base` that holds a listed child but is not
+    itself listed in its parent.
+
+    An object store has no object for a directory holding only directories,
+    and a recursive listing can leave one out. Without it, nothing below it
+    is reachable from `base`. A listing that gained one is put in key order,
+    the order a recursive listing that names every directory gives.
+    """
+    # upstream: s3fs (measured 2026.9.0) -- find() omits a directory with no
+    #   object directly in it once that directory's own listing is in its
+    #   dircache (any ls/iterdir/walk of it) (#68).
+    #   Keep after a fix: any store's listing may leave such a one out.
+    gained: tx.Set[str] = set()
+    for here in list(children):
+        siblings = children[here]
+        while here != base and (base == "" or here.startswith(base + "/")):
+            up = here.rpartition("/")[0]
+            if here in children.get(up, ()):
+                break
+            sample = next(iter(siblings.values()))
+            implied = sample._listed(
+                sample._wrapped.parent, typed_facts(True)
+            )
+            if key(implied) != here:
+                break  # not a path this driver names the same way
+            siblings = children.setdefault(up, {})
+            siblings[here] = implied
+            gained.add(up)
+            here = up
+    for up in gained:
+        children[up] = dict(sorted(children[up].items()))
 
 
 def _listed_dir(path: tx.Any) -> bool:

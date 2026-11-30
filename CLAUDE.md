@@ -349,6 +349,12 @@ a sync method over coroutine members returns un-awaited coroutines.
 5. **`match`/`full_match` are computed lexically** on the canonical path via
    the vendored `_match.py`, never delegated — so they are identical across
    drivers and Python versions.
+6. **Mark every workaround for an upstream bug.** A backend wrong by its own
+   contract (not merely unlike pathlib) is worked around where its answer is
+   consumed, never monkeypatched, under a comment starting `# upstream:`
+   that names the package, the version measured, the bug, our issue, and
+   what to do once it is fixed upstream. Add a row to *Upstream bugs worked
+   around* in `design/path-wrapper.md` §5, with its regression test.
 
 ## When a behaviour is a judgement call, check the neighbours first
 
