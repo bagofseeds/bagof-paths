@@ -993,6 +993,80 @@ def test_a_recursive_listing_with_a_file_named_as_a_directory() -> None:
     assert tree.scan(child) == [y]
 
 
+def test_a_recursive_listing_that_leaves_out_a_directory() -> None:
+    # A listing that names `a/b/f` but neither `a` nor `a/b` (#68): both
+    # are directories, reached from the base.
+    from bagof.paths._glob import tree_from
+    from bagof.paths._pathinfo import typed_facts
+
+    base = Path("/store")
+    f = base._listed(base.wrapped / "a" / "b" / "f", typed_facts(False))
+    tree = tree_from("/store", str, [("/store/a/b", "/store/a/b/f", f)])
+    (a,) = tree.scan(base)
+    assert a == Path("/store/a") and a.pathinfo.is_dir()
+    (b,) = tree.scan(a)
+    assert b == Path("/store/a/b") and b.pathinfo.is_dir()
+    assert tree.scan(b) == [f]
+
+
+# What s3fs's find() returns once its directory cache holds part of the
+# tree (#68): a directory holding only directories is left out.
+_NESTED = ["ds/README", "ds/sub-01/anat/t1.nii", "ds/sub-01/func/bold.nii"]
+
+
+def _find_without_dirs() -> object:
+    memory = pytest.importorskip("fsspec.implementations.memory")
+    original = memory.MemoryFileSystem.find
+
+    def find(
+        self: object, path: str, *args: object, **kwargs: object
+    ) -> object:
+        found = original(self, path, *args, **kwargs)
+        base = path.rstrip("/")
+        return {
+            name: info for name, info in found.items()
+            if name.rstrip("/") == base or info["type"] != "directory"
+        }
+
+    return find
+
+
+@pytest.mark.parametrize("pattern", ["*", "**", "*.nii", "sub-01/**"])
+def test_upath_rglob_when_find_leaves_out_directories(
+    monkeypatch: pytest.MonkeyPatch, pattern: str,
+) -> None:
+    memory = pytest.importorskip("fsspec.implementations.memory")
+    UPath = pytest.importorskip("upath").UPath
+    root = UPath("memory://bagofpaths-glob/find-no-dirs")
+    for file in _NESTED:
+        (root / file).write_text("x")
+    root = root / "ds"
+    expected = _rel(Path(root).rglob(pattern), root)
+    assert "sub-01/anat/t1.nii" in expected
+    monkeypatch.setattr(memory.MemoryFileSystem, "find", _find_without_dirs())
+    assert _rel(Path(root).rglob(pattern), root) == expected
+
+
+def test_async_store_rglob_when_find_leaves_out_directories(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The async wrapper binds `find` when the store is built: patched first.
+    memory = _async_store()
+    monkeypatch.setattr(memory, "find", _find_without_dirs())
+
+    async def go() -> list:
+        root = AsyncPath("memglobasync://bagofpaths-glob/async-no-dirs")
+        for file in _NESTED:
+            await (root / file).write_text("x")
+        root = root / "ds"
+        return _rel([p async for p in root.rglob("*")], root)
+
+    assert asyncio.run(go()) == [
+        "README", "sub-01", "sub-01/anat", "sub-01/anat/t1.nii",
+        "sub-01/func", "sub-01/func/bold.nii",
+    ]
+
+
 def test_a_driver_that_names_iterdir_without_one_cannot_glob(
     tmp_path: pathlib.Path,
 ) -> None:

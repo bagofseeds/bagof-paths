@@ -328,13 +328,15 @@ def tree_from(
     """A `Tree` from `(parent key, child key, child path)` triples.
 
     On an object store a file and a directory can share a name: they are
-    one child, a directory, as a directory listing has it.
+    one child, a directory, as a directory listing has it. A directory the
+    listing leaves out but lists something in is a child of its parent.
     """
     children: tx.Dict[str, tx.Dict[str, tx.Any]] = {}
     for parent, name, child in entries:
         siblings = children.setdefault(parent, {})
         if name not in siblings or not _listed_dir(siblings[name]):
             siblings[name] = child
+    _add_implied_dirs(base, key, children)
     for siblings in children.values():
         for name, child in list(siblings.items()):
             if name in children and not _listed_dir(child):
@@ -345,6 +347,36 @@ def tree_from(
         base, key,
         {parent: list(found.values()) for parent, found in children.items()},
     )
+
+
+def _add_implied_dirs(
+    base: str,
+    key: tx.Callable[[tx.Any], str],
+    children: tx.Dict[str, tx.Dict[str, tx.Any]],
+) -> None:
+    """Add each directory below `base` that holds a listed child but is not
+    itself listed in its parent.
+
+    An object store has no object for a directory holding only directories,
+    and a recursive listing can leave one out: s3fs's `find()` does once its
+    directory cache holds part of the tree (#68). Without it, nothing below
+    it is reachable from `base`.
+    """
+    for here in list(children):
+        siblings = children[here]
+        while here != base and (base == "" or here.startswith(base + "/")):
+            up = here.rpartition("/")[0]
+            if here in children.get(up, ()):
+                break
+            sample = next(iter(siblings.values()))
+            implied = sample._listed(
+                sample._wrapped.parent, typed_facts(True)
+            )
+            if key(implied) != here:
+                break  # not a path this driver names the same way
+            siblings = children.setdefault(up, {})
+            siblings[here] = implied
+            here = up
 
 
 def _listed_dir(path: tx.Any) -> bool:

@@ -830,7 +830,11 @@ registry.
   `fs.find(withdirs=True, detail=True)` (a non-local store; a single
   paginated listing on s3fs/gcsfs/adlfs), cloudpathlib's `walk()`, and
   `AsyncFSPath`'s `_find`; the directory listings below are then served
-  from it, so `rglob("*.nii")` is one call there. The stdlib is walked one
+  from it, so `rglob("*.nii")` is one call there. A directory the
+  recursive listing leaves out is added from the keys below it: s3fs's
+  `find` omits a directory holding only directories once its directory
+  cache holds part of the tree (measured on s3fs 2026.9.0, #68), which
+  would hide everything below it. The stdlib is walked one
   `os.scandir` per directory, as 3.14 walks it (and, as 3.14, a `**`
   followed by a wildcard lists each directory twice unless
   `recurse_symlinks`); a store with links is never served from a tree, and
