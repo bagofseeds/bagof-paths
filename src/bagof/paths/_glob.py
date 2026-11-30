@@ -359,11 +359,14 @@ def _add_implied_dirs(
 
     An object store has no object for a directory holding only directories,
     and a recursive listing can leave one out. Without it, nothing below it
-    is reachable from `base`.
+    is reachable from `base`. A listing that gained one is put in key order,
+    the order a recursive listing that names every directory gives.
     """
-    # upstream: s3fs (measured 2026.9.0) -- find() omits a directory holding
-    #   only directories once its dircache holds part of the tree (#68).
+    # upstream: s3fs (measured 2026.9.0) -- find() omits a directory with no
+    #   object directly in it once that directory's own listing is in its
+    #   dircache (any ls/iterdir/walk of it) (#68).
     #   Keep after a fix: any store's listing may leave such a one out.
+    gained: tx.Set[str] = set()
     for here in list(children):
         siblings = children[here]
         while here != base and (base == "" or here.startswith(base + "/")):
@@ -378,7 +381,10 @@ def _add_implied_dirs(
                 break  # not a path this driver names the same way
             siblings = children.setdefault(up, {})
             siblings[here] = implied
+            gained.add(up)
             here = up
+    for up in gained:
+        children[up] = dict(sorted(children[up].items()))
 
 
 def _listed_dir(path: tx.Any) -> bool:

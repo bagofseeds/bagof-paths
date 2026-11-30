@@ -999,10 +999,16 @@ def test_a_recursive_listing_that_leaves_out_a_directory() -> None:
     from bagof.paths._glob import tree_from
     from bagof.paths._pathinfo import typed_facts
 
+    # A listing that gained one is in key order, as a full listing is.
     base = Path("/store")
     f = base._listed(base.wrapped / "a" / "b" / "f", typed_facts(False))
-    tree = tree_from("/store", str, [("/store/a/b", "/store/a/b/f", f)])
-    (a,) = tree.scan(base)
+    z = base._listed(base.wrapped / "z", typed_facts(False))
+    tree = tree_from(
+        "/store", str,
+        [("/store", "/store/z", z), ("/store/a/b", "/store/a/b/f", f)],
+    )
+    a, last = tree.scan(base)
+    assert last == z
     assert a == Path("/store/a") and a.pathinfo.is_dir()
     (b,) = tree.scan(a)
     assert b == Path("/store/a/b") and b.pathinfo.is_dir()

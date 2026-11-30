@@ -833,9 +833,8 @@ registry.
   from it, so `rglob("*.nii")` is one call there. A directory the
   recursive listing leaves out is added from the keys below it (s3fs's
   `find` can omit one; see *Upstream bugs worked around*). The stdlib is
-  walked one
-  `os.scandir` per directory, as 3.14 walks it (and, as 3.14, a `**`
-  followed by a wildcard lists each directory twice unless
+  walked one `os.scandir` per directory, as 3.14 walks it (and, as 3.14, a
+  `**` followed by a wildcard lists each directory twice unless
   `recurse_symlinks`); a store with links is never served from a tree, and
   a link reached by `recurse_symlinks` is listed the ordinary way.
 
@@ -866,7 +865,7 @@ registry.
 
   | Backend (measured) | Bug | Worked around in | Test | Once fixed upstream |
   |---|---|---|---|---|
-  | s3fs 2026.9.0 | `find()` omits a directory holding only directories once its `dircache` holds part of the tree (`_find` stops climbing at a cached parent), so `rglob` lost everything below it (#68) | `_glob._add_implied_dirs` | `test_glob.py`: `*_when_find_leaves_out_directories`, `test_a_recursive_listing_that_leaves_out_a_directory` | keep: any store's recursive listing may leave such a directory out |
+  | s3fs 2026.9.0 | `find()` omits a directory with no object directly in it once that directory's own listing is in its `dircache`, from any `ls`/`iterdir`/`walk` of it (`_find` stops climbing at a cached parent), so `rglob` lost everything below it (#68); an implied directory is put in key order, as a cold `find` lists it | `_glob._add_implied_dirs` | `test_glob.py`: `*_when_find_leaves_out_directories`, `test_a_recursive_listing_that_leaves_out_a_directory` | keep: any store's recursive listing may leave such a directory out |
 - **Bucket-relative accessor [owner].** The tensorstore evidence (§2) wants
   bucket + path-within-bucket. Candidate: a `key` property (`path` minus
   `drive`; equals `path` when `drive` is empty), name borrowed from S3/
