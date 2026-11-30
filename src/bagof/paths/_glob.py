@@ -358,10 +358,12 @@ def _add_implied_dirs(
     itself listed in its parent.
 
     An object store has no object for a directory holding only directories,
-    and a recursive listing can leave one out: s3fs's `find()` does once its
-    directory cache holds part of the tree (#68). Without it, nothing below
-    it is reachable from `base`.
+    and a recursive listing can leave one out. Without it, nothing below it
+    is reachable from `base`.
     """
+    # upstream: s3fs (measured 2026.9.0) -- find() omits a directory holding
+    #   only directories once its dircache holds part of the tree (#68).
+    #   Keep after a fix: any store's listing may leave such a one out.
     for here in list(children):
         siblings = children[here]
         while here != base and (base == "" or here.startswith(base + "/")):

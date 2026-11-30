@@ -831,10 +831,9 @@ registry.
   paginated listing on s3fs/gcsfs/adlfs), cloudpathlib's `walk()`, and
   `AsyncFSPath`'s `_find`; the directory listings below are then served
   from it, so `rglob("*.nii")` is one call there. A directory the
-  recursive listing leaves out is added from the keys below it: s3fs's
-  `find` omits a directory holding only directories once its directory
-  cache holds part of the tree (measured on s3fs 2026.9.0, #68), which
-  would hide everything below it. The stdlib is walked one
+  recursive listing leaves out is added from the keys below it (s3fs's
+  `find` can omit one; see *Upstream bugs worked around*). The stdlib is
+  walked one
   `os.scandir` per directory, as 3.14 walks it (and, as 3.14, a `**`
   followed by a wildcard lists each directory twice unless
   `recurse_symlinks`); a store with links is never served from a tree, and
@@ -857,6 +856,17 @@ registry.
   `glob` agreed with 3.14 on the measured patterns but for those above, so
   the parity tests hold the wrapper to UPath's own results wherever UPath
   is 3.14's.
+- **Upstream bugs worked around [settled].** A backend that is wrong by
+  its own contract, as opposed to one that differs from pathlib (the table
+  above), is worked around where the wrong answer is consumed, never by
+  patching the backend. Each workaround carries a comment that starts
+  `# upstream:`, naming the package, the version measured, the bug, our
+  issue, and what to do once upstream fixes it; `grep -rn "# upstream:"
+  src` lists them all. Each is also listed here, with its regression test:
+
+  | Backend (measured) | Bug | Worked around in | Test | Once fixed upstream |
+  |---|---|---|---|---|
+  | s3fs 2026.9.0 | `find()` omits a directory holding only directories once its `dircache` holds part of the tree (`_find` stops climbing at a cached parent), so `rglob` lost everything below it (#68) | `_glob._add_implied_dirs` | `test_glob.py`: `*_when_find_leaves_out_directories`, `test_a_recursive_listing_that_leaves_out_a_directory` | keep: any store's recursive listing may leave such a directory out |
 - **Bucket-relative accessor [owner].** The tensorstore evidence (§2) wants
   bucket + path-within-bucket. Candidate: a `key` property (`path` minus
   `drive`; equals `path` when `drive` is empty), name borrowed from S3/
