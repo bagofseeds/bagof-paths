@@ -184,12 +184,12 @@ class BaseWrapper:
 
     # -- capability introspection ------------------------------------------
     def supports(self, name: str) -> bool:
-        """Whether `name` is wired for this path.
+        """Whether the member `name` is available on this path.
 
-        Answers "is this operation available" -- by delegation or by a
-        synthesized fallback -- not "will a call succeed on this particular
-        path". It is a static property of the wrapped object, not a
-        filesystem probe.
+        A member is available when the underlying library has it, or when
+        it can be built from members the library does have. This answers
+        "can I call it", not "will the call succeed": it never touches
+        storage.
         """
         member = BY_NAME.get(name)
         if member is not None:
@@ -233,7 +233,11 @@ class BaseWrapper:
         return self.is_local() or hasattr(wrapped, "copy")
 
     def capabilities(self) -> tx.FrozenSet[str]:
-        """The set of members that are wired for this path (see supports)."""
+        """The names of every member available on this path.
+
+        Each is one for which [`supports`][bagof.paths.PurePath.supports]
+        is true.
+        """
         names = (
             set(BY_NAME) | ADAPTER_MEMBERS | COMPUTED_MEMBERS
             | ACCESSOR_MEMBERS | STAGED_MEMBERS

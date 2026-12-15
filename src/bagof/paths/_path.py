@@ -34,6 +34,11 @@ class Path(PurePathMixin, LocalCopyMixin, BaseWrapper):
     Each method uses the underlying library when it can, builds the method
     from simpler ones when it cannot, or raises `UnsupportedPathOperation`
     when neither is possible.
+
+    A `Path` has every member of [`PurePath`][bagof.paths.PurePath] --
+    `name`, `parent`, `joinpath`, `with_suffix`, `relative_to`, `match`
+    and the rest, which only read the path -- and adds the methods below,
+    which reach storage.
     """
 
     __slots__ = ()

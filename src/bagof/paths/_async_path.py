@@ -243,7 +243,9 @@ class AsyncPath(PurePathMixin, LocalCopyMixin, BaseWrapper):
     methods, as coroutines.
 
     The parts that only describe a path (`name`, `parent`, `/`) stay
-    plain; the parts that touch storage are awaited.
+    plain; the parts that touch storage are awaited. An `AsyncPath` has
+    every member of [`PurePath`][bagof.paths.PurePath], unchanged, and adds
+    the methods below.
 
     ```pycon
     >>> import asyncio

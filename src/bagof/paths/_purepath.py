@@ -168,9 +168,9 @@ class PurePathMixin:
     ) -> bool:
         """Whether the path matches `pattern`, anchored from the right.
 
-        Matching is lexical and consistent across drivers: it runs on the
-        canonical path, not on the wrapped object. The pattern is a string
-        or a path object, as in `pathlib`.
+        Matching reads only the path, so it gives the same answer whatever
+        library the path comes from. The pattern is a string or a path
+        object, as in `pathlib`.
         """
         return _match.match(
             self._query_free().path, self._pattern(pattern),

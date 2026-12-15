@@ -21,6 +21,9 @@ class UnsupportedPathOperation(_Base):
     Raised when the wrapped object does not implement an operation and it
     cannot be synthesized from what the object does provide. The message
     names the operation and, where known, the wrapped driver.
+
+    It is a `NotImplementedError`, so `except NotImplementedError` catches
+    it; from Python 3.13 on it is also a `pathlib.UnsupportedOperation`.
     """
 
     def __init__(

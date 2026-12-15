@@ -47,6 +47,8 @@ p.name        # 'scan.nii.gz'
 ## ::: bagof.paths.NoDriverError
 
 ## ::: bagof.paths.UnsupportedPathOperation
+    options:
+      show_bases: false
 
 ## ::: bagof.paths.NoLocalPathError
 
